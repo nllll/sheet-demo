@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>共享统计表</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/luckysheet@2.1.13/dist/plugins/css/pluginsCss.css"/>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/luckysheet@2.1.13/dist/plugins/plugins.css"/>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/luckysheet@2.1.13/dist/css/luckysheet.css"/>
+<script src="https://cdn.jsdelivr.net/npm/luckysheet@2.1.13/dist/plugins/js/plugin.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/luckysheet@2.1.13/dist/luckysheet.umd.js"></script>
+<style>html,body{margin:0;height:100%;font-family:sans-serif}#login{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f5f5f5;z-index:9999}#login .box{background:#fff;padding:24px;border-radius:8px;box-shadow:0 2px 12px #0002;width:320px}#login input{width:100%;padding:8px;margin:6px 0;box-sizing:border-box}#login button{width:100%;padding:10px;background:#2b6cb0;color:#fff;border:0;border-radius:4px;cursor:pointer}#bar{height:40px;display:flex;align-items:center;gap:8px;padding:0 8px;background:#eee;border-bottom:1px solid #ccc}#bar button{padding:6px 10px;cursor:pointer}#luckysheet{position:absolute;top:40px;left:0;right:0;bottom:0}</style>
+</head>
+<body>
+<div id="login"><div class="box">
+<h3>登录</h3>
+<input id="u" placeholder="用户名" value="admin">
+<input id="p" type="password" placeholder="密码" value="admin123">
+<button onclick="doLogin()">登录</button>
+<div id="err" style="color:red;margin-top:8px"></div>
+</div></div>
+<div id="bar" style="display:none">
+  <button onclick="newSheet()">新建表</button>
+  <select id="sel" onchange="loadSheet(this.value)"></select>
+  <button onclick="saveSheet()">保存</button>
+  <span id="status"></span>
+</div>
+<div id="luckysheet" style="display:none"></div>
+<script>
+let token=null, currentId=null;
+async function api(p,opt){const r=await fetch(p,{...opt,headers:{'Content-Type':'application/json',...(token?{'Authorization':'Bearer '+token}:{}),...(opt&&opt.headers)}}); if(!r.ok) throw new Error(await r.text()); return r.json();}
+async function doLogin(){try{const d=await api('/api/login',{method:'POST',body:JSON.stringify({username:u.value,password:p.value})}); token=d.token; document.getElementById('login').style.display='none'; document.getElementById('bar').style.display='flex'; document.getElementById('luckysheet').style.display='block'; await refreshList(); if(sel.options.length) loadSheet(sel.value); else newSheet();}catch(e){err.textContent='登录失败';}}
+async function refreshList(){const rows=await api('/api/sheets'); const sel=document.getElementById('sel'); sel.innerHTML=''; rows.forEach(r=>{const o=document.createElement('option'); o.value=r.id; o.textContent=r.name||('表'+r.id); sel.appendChild(o);});}
+function newSheet(){const d={name:'未命名',luckysheet:[{name:'Sheet1',status:'1',order:0,celldata:[]}]}; luckysheet.create({container:'luckysheet',data:d.luckysheet, title:d.name, lang:'zh'}); currentId=null; status.textContent='新建（未保存）';}
+async function loadSheet(id){if(!id) return; const r=await api('/api/sheets/'+id); currentId=r.id; luckysheet.destroy(); luckysheet.create({container:'luckysheet',data:r.data.luckysheet||r.data, title:r.name, lang:'zh'}); status.textContent='已加载 '+r.name;}
+async function saveSheet(){const data=luckysheet.getAllSheets(); const name=prompt('表名', (sel.options[sel.selectedIndex]&&sel.options[sel.selectedIndex].textContent)||'未命名'); if(name===null) return; if(currentId){await api('/api/sheets/'+currentId,{method:'PUT',body:JSON.stringify({name,data:{luckysheet:data}})});}else{const r=await api('/api/sheets',{method:'POST',body:JSON.stringify({name,data:{luckysheet:data}})}); currentId=r.id;} status.textContent='已保存'; await refreshList(); sel.value=currentId;}
+</script>
+</body>
+</html>
